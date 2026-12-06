@@ -26,6 +26,7 @@ class PartRepDBAdapter(PartRepository):
             "manufacturer": row["manufacturer"],
             "weight": row["weight"],
             "warranty_months": row["warranty_months"],
+            "stock_quantity": row["stock_quantity"]
         })
 
     @staticmethod
@@ -35,6 +36,7 @@ class PartRepDBAdapter(PartRepository):
             "article": row["article"],
             "name": row["name"],
             "price": float(row["price"]),
+            "stock_quantity": int(row.get("stock_quantity",0))
         }
         return ShortPartDTO(tuple(data.keys()), data, _token=_DTO_TOKEN)
 
@@ -47,6 +49,7 @@ class PartRepDBAdapter(PartRepository):
             "manufacturer": part.manufacturer,
             "weight": part.weight,
             "warranty_months": part.warranty_months,
+            "stock_quantity": part.stock_quantity
         }
 
     # ---------- PartRepository ----------

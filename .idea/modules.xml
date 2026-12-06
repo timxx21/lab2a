@@ -3,6 +3,7 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/PyCharmMiscProject.iml" filepath="$PROJECT_DIR$/.idea/PyCharmMiscProject.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/autopartslab1.iml" filepath="$PROJECT_DIR$/.idea/autopartslab1.iml" />
     </modules>
   </component>
 </project>

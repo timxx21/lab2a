@@ -7,6 +7,8 @@ from .observer import LiveProjection, Refresher, EventBus
 from .projections import ShortPart
 from .parsers import PartParser
 from .partmanager import PartManager
+from .supplier import Supplier
+from .purchase import Purchase
 
 # --- ЛР2 ---
 from .repositories import (
@@ -23,6 +25,8 @@ from .repositories import (
     PartRepDBAdapter,
     PartRepositoryDecorator,
     FilterSortDecorator, CompositePartRepository,
+    SupplierRepDB, SupplierRepDBAdapter,
+    PurchaseRepDB, PurchaseRepDBAdapter,
 )
 
 __all__ = [
@@ -35,7 +39,9 @@ __all__ = [
     "PartRepFile", "PartRepJSON", "PartRepYAML",
     "DBConnection", "PartRepDB", "PartRepDBAdapter",
     "PartRepositoryDecorator", "FilterSortDecorator", "CompositePartRepository",
-    "EventBus"
+    "EventBus",
+    "SupplierRepDBAdapter", "Supplier", "SupplierRepDB",
+    "PurchaseRepDBAdapter", "PurchaseRepDB", "Purchase"
 ]
 
 __version__ = "0.4.0"

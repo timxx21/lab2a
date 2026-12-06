@@ -15,6 +15,8 @@ from .db_rep import PartRepDB
 from .db_adapter import PartRepDBAdapter
 from .decorators import PartRepositoryDecorator, FilterSortDecorator
 from .composite import CompositePartRepository
+from .supplier_rep import SupplierRepDB, SupplierRepDBAdapter
+from .purchase_rep import PurchaseRepDB, PurchaseRepDBAdapter
 
 __all__ = [
     "PartRepository",
@@ -30,5 +32,9 @@ __all__ = [
     "PartRepDBAdapter",
     "PartRepositoryDecorator",
     "FilterSortDecorator",
-    "CompositePartRepository"
+    "CompositePartRepository",
+    "SupplierRepDB",
+    "SupplierRepDBAdapter",
+    "PurchaseRepDB",
+    "PurchaseRepDBAdapter"
 ]

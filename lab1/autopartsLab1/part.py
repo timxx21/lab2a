@@ -1,13 +1,13 @@
 class Part:
     def __init__(self, article: str, name: str, price: float,
-                 manufacturer: str, weight: float, warranty_months: int):
+                 manufacturer: str, weight: float, warranty_months: int, stock_quantity: int = 0):
         self._article = self.validate_article(article)
         self._name = self.validate_name(name)
         self._price = self.validate_price(price)
         self._manufacturer = self.validate_manufacturer(manufacturer)
         self._weight = self.validate_weight(weight)
         self._warranty_months = self.validate_warranty(warranty_months)
-
+        self._stock_quantity = self.validate_warranty(stock_quantity)
         self._observers = []
 
 # выносим повторы кода из валидаторов в методы
@@ -88,7 +88,11 @@ class Part:
     def warranty_months(self) -> int:
         return self._warranty_months
 
-# наблюдатели
+    @property
+    def stock_quantity(self) -> int:
+        return self._stock_quantity
+
+    # наблюдатели
     def attach(self, observer):
         if observer not in self._observers:
             self._observers.append(observer)
@@ -174,12 +178,13 @@ class Part:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Part":
-        required = ("article", "name", "price", "manufacturer", "weight", "warranty_months")
+        required = ("article", "name", "price", "manufacturer", "weight", "warranty_months", "stock_quantity")
         missing = [k for k in required if k not in data]
         if missing:
             raise ValueError(f"Отсутствуют поля: {missing}")
         return cls(article = data["article"],name = data["name"],price = data["price"],
-        manufacturer = data["manufacturer"],weight = data["weight"],warranty_months = data["warranty_months"])
+        manufacturer = data["manufacturer"],weight = data["weight"],
+        warranty_months = data["warranty_months"], stock_quantity= data["stock_quantity", 0])
 
 # полный вывод и проверка на равенство
     def __str__(self) -> str:

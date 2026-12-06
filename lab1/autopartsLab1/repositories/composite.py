@@ -116,7 +116,7 @@ class CompositePartRepository(PartRepository):
             print(f"Запись данных в {rep.__class__.__name__}...")
             for dto in dtos:
                 id_ = dto["id"]
-                full_part = self._primary.get_by_id(id_)
+                full_part = source_repo.get_by_id(id_)
                 rep.add_with_id(id_, full_part)
 
             if hasattr(rep, "write"):

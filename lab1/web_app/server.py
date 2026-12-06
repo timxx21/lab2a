@@ -1,7 +1,7 @@
 from http.server import ThreadingHTTPServer
 
-from lab1.autopartsLab1.observer import start_db_watcher
-from lab1.web_app.controllers import MainController
+from autopartsLab1.observer import start_db_watcher
+from web_app.controllers import MainController
 
 def run_server():
     # Запускаем слушателя БД

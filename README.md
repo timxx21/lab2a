@@ -1,12 +1,12 @@
-# Лабораторные работы №1 и №2 — Архитектура проекта
+# Лабораторные работы №1, №2, №3 и №4 — Архитектура проекта
 
 Данный документ содержит полную архитектуру проекта, разделенную по лабораторным работам и логическим веткам. Нажмите на название диаграммы, чтобы раскрыть её.
 
 <details>
-<summary><b>🌟 СКВОЗНАЯ АРХИТЕКТУРА ПРОЕКТА (ЛР1 + ЛР2 + ЛР3)</b> (нажмите, чтобы развернуть)</summary>
+<summary><b>🌟 СКВОЗНАЯ АРХИТЕКТУРА ПРОЕКТА (ЛР1 + ЛР2 + ЛР3 + ЛР4)</b> (нажмите, чтобы развернуть)</summary>
 
 <br>
-Полная картина взаимодействия всех компонентов. В ЛР3 добавлен Real-Time слой (SSE + Database Triggers), который работает параллельно с MVC.
+Полная картина взаимодействия всех компонентов. В ЛР3 добавлен Real-Time слой (SSE + Database Triggers), который работает параллельно с MVC. В ЛР4 добавлены Закупки (Purchase), Поставщики (Supplier) и их контроллеры.
 
 ```mermaid
 classDiagram
@@ -23,6 +23,8 @@ classDiagram
         class AddController
         class EditController
         class DeleteController
+        class SupplierController
+        class PurchaseController
         class EventController {
             +handle_sse(handler)
         }
@@ -30,14 +32,22 @@ classDiagram
             <<module>>
             +render_main_page()
             +render_form()
+            +render_purchase_form()
         }
     }
 
-    MainController --> AddController : delegates
-    MainController --> EditController : delegates
-    MainController --> DeleteController : delegates
+    MainController --> AddController : delegates /add
+    MainController --> EditController : delegates /edit
+    MainController --> DeleteController : delegates /delete
+    MainController --> SupplierController : delegates /suppliers
+    MainController --> PurchaseController : delegates /purchases
     MainController --> EventController : delegates /events
     MainController ..> Views : renders HTML
+    AddController ..> Views : renders HTML
+    EditController ..> Views : renders HTML
+    DeleteController ..> Views : renders HTML
+    SupplierController ..> Views : renders HTML
+    PurchaseController ..> Views : renders HTML
 
     %% ================== СЛОЙ 2: REAL-TIME (OBSERVER / PUB-SUB) ==================
     namespace RealTime_Layer {
@@ -61,10 +71,15 @@ classDiagram
         class PartRepository {
             <<interface>>
             +get_by_id()
-            +add(part)
+            +add(entity)
         }
         class FilterSortDecorator
         class PartRepDBAdapter
+        class PartRepDB
+        class SupplierRepDBAdapter
+        class SupplierRepDB
+        class PurchaseRepDBAdapter
+        class PurchaseRepDB
         class PartRepFile {
             <<abstract>>
         }
@@ -73,19 +88,47 @@ classDiagram
     }
 
     PartRepository <|-- FilterSortDecorator
+    FilterSortDecorator o-- PartRepository : wraps
     PartRepository <|-- PartRepDBAdapter
+    PartRepository <|-- SupplierRepDBAdapter
+    PartRepository <|-- PurchaseRepDBAdapter
     PartRepository <|-- PartRepFile
     PartRepFile <|-- PartRepJSON
     PartRepFile <|-- PartRepYAML
 
+    PartRepDBAdapter o-- PartRepDB : delegates
+    SupplierRepDBAdapter o-- SupplierRepDB : delegates
+    PurchaseRepDBAdapter o-- PurchaseRepDB : delegates
+
     MainController ..> PartRepository : requests data
     MainController ..> FilterSortDecorator : uses for UI
+    SupplierController ..> SupplierRepDBAdapter : uses
+    SupplierController ..> FilterSortDecorator : uses
+    PurchaseController ..> PurchaseRepDBAdapter : uses
+    PurchaseController ..> SupplierRepDBAdapter : uses
+    PurchaseController ..> PartRepDBAdapter : uses
+    PurchaseController ..> FilterSortDecorator : uses
 
-    %% ================== СЛОЙ 4: ДОМЕН (ЛР1) ==================
-    namespace DomainLayer_LR1 {
+    %% ================== СЛОЙ 4: ДОМЕН (ЛР1 + ЛР4) ==================
+    namespace DomainLayer_LR1_LR4 {
         class Part {
+            -int stock_quantity
             +attach(obs)
             +detach_all()
+        }
+        class Supplier {
+            -str name
+            -str address
+            -str phone
+            -str email
+            -str inn
+            -str contact_person
+        }
+        class Purchase {
+            -int supplier_id
+            -int part_id
+            -date purchase_date
+            -int quantity
         }
         class LiveProjection
         class ShortPartDTO {
@@ -98,10 +141,17 @@ classDiagram
     }
 
     PartRepDBAdapter ..> Part : creates/returns
-    PartRepDBAdapter --> DBConnection : uses
+    SupplierRepDBAdapter ..> Supplier : creates/returns
+    PurchaseRepDBAdapter ..> Purchase : creates/returns
+    PartRepDB --> DBConnection : uses
+    SupplierRepDB --> DBConnection : uses
+    PurchaseRepDB --> DBConnection : uses
     PartRepFile ..> Part : creates
     PartRepository ..> ShortPartDTO : returns
-    
+
+    Purchase "*" --> "1" Supplier : supplier_id
+    Purchase "*" --> "1" Part : part_id
+
     Part "1" o-- "*" LiveProjection : notify
     LiveProjection --> "1" ShortPartDTO : holds
     Refresher o-- "*" LiveProjection : manages
@@ -939,5 +989,205 @@ sequenceDiagram
     Note over Browser: JS EventSource ловит сообщение
     Browser->>Browser: window.location.reload()
     Browser->>User: Страница обновилась (новая деталь в таблице)
+```
+</details>
+
+
+## Лабораторная работа №4 (Модель предметной области и Закупки)
+
+<details>
+<summary><b>Диаграмма классов</b> (нажмите, чтобы развернуть)</summary>
+<br>
+Диаграмма отражает расширение доменной модели сущностями Supplier (Поставщик) и Purchase (Закупка), добавление учета складских остатков (stock_quantity) в Part, а также новые адаптеры репозиториев и MVC-контроллеры для управления поставщиками и закупками.
+
+```mermaid
+classDiagram
+    direction TB
+
+    %% ================== ВЕБ-СЛОЙ ==================
+    namespace WebLayer_MVC {
+        class MainController {
+            +do_GET()
+            +do_POST()
+        }
+        class SupplierController {
+            +show_list(handler)
+            +show_form(handler)
+            +handle_post(handler)
+        }
+        class PurchaseController {
+            +show_list(handler)
+            +show_form(handler)
+            +handle_post(handler)
+        }
+        class Views {
+            <<module>>
+            +render_purchase_form(suppliers, parts)
+            +render_supplier_form()
+            +render_purchase_list()
+        }
+    }
+
+    %% Связи внутри веб-слоя
+    MainController --> SupplierController : delegates
+    MainController --> PurchaseController : delegates
+    SupplierController ..> Views : renders
+    PurchaseController ..> Views : renders
+
+    %% ================== СЛОЙ ХРАНЕНИЯ ==================
+    namespace StorageLayer_Repositories {
+        class PartRepository {
+            <<interface>>
+            +get_by_id()
+            +get_k_n_short_list()
+            +get_count()
+        }
+        class FilterSortDecorator {
+            -filter_fn
+            -sort_key
+            +get_k_n_short_list()
+            +get_count()
+        }
+        class PartRepDBAdapter
+        class SupplierRepDBAdapter {
+            +get_by_id()
+            +get_all()
+            +add(supplier)
+        }
+        class PurchaseRepDBAdapter {
+            +get_by_id()
+            +get_all()
+            +add(purchase)
+        }
+        class DBConnection {
+            <<Singleton>>
+        }
+    }
+
+    %% Связи репозиториев
+    PartRepository <|-- PartRepDBAdapter
+    PartRepository <|-- FilterSortDecorator
+    FilterSortDecorator o-- PartRepository : wraps
+
+    PartRepDBAdapter ..> DBConnection : uses
+    SupplierRepDBAdapter ..> DBConnection : uses
+    PurchaseRepDBAdapter ..> DBConnection : uses
+
+    %% Связи Контроллеров с Репозиториями (идут строго вниз)
+    SupplierController ..> SupplierRepDBAdapter : requests data
+    SupplierController ..> FilterSortDecorator : uses
+
+    PurchaseController ..> PurchaseRepDBAdapter : manages
+    PurchaseController ..> SupplierRepDBAdapter : gets suppliers
+    PurchaseController ..> PartRepDBAdapter : gets parts
+    PurchaseController ..> FilterSortDecorator : uses
+
+    %% ================== ДОМЕННЫЙ СЛОЙ ==================
+    namespace DomainLayer_LR4 {
+        class Part {
+            +stock_quantity : int
+            +article : str
+            +name : str
+            +price : float
+        }
+        class Supplier {
+            +name : str
+            +address : str
+            +phone : str
+            +email : str
+            +inn : str
+            +contact_person : str
+        }
+        class Purchase {
+            +supplier_id : int
+            +part_id : int
+            +purchase_date : date
+            +quantity : int
+        }
+    }
+
+    %% Связи домена
+    Purchase "*" --> "1" Supplier : supplier
+    Purchase "*" --> "1" Part : part
+
+    %% Связи Репозиториев с Доменом (адаптеры возвращают сущности)
+    PartRepDBAdapter ..> Part : creates/returns
+    SupplierRepDBAdapter ..> Supplier : creates/returns
+    PurchaseRepDBAdapter ..> Purchase : creates/returns
+
+    %% Связи Контроллеров с Доменом (валидация и создание объектов)
+    PurchaseController ..> Purchase : validates / creates
+```
+
+</details>
+
+
+<details>
+<summary><b>Диаграмма последовательностей</b> (нажмите, чтобы развернуть)</summary>
+<br>
+Сценарий создания новой закупки: загрузка справочников поставщиков и деталей для формирования выпадающих списков, валидация даты закупки, вставка записи в БД, автоматическое увеличение остатка на складе триггером MySQL и оповещение клиентов через SSE.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Browser
+    participant MainCtrl as MainController
+    participant PurchCtrl as PurchaseController
+    participant SupplierRepo as SupplierRepDBAdapter
+    participant PartRepo as PartRepDBAdapter
+    participant PurchRepo as PurchaseRepDBAdapter
+    participant View as Views
+    participant DB as MySQL
+    participant Watcher as DBWatcher
+    participant Bus as EventBus
+    participant SSE as EventController
+
+    %% GET /purchases/add
+    User->>Browser: Клик "Добавить закупку"
+    Browser->>MainCtrl: GET /purchases/add
+    MainCtrl->>PurchCtrl: show_form()
+    PurchCtrl->>SupplierRepo: get_all()
+    SupplierRepo-->>PurchCtrl: list[suppliers]
+    PurchCtrl->>PartRepo: get_k_n_short_list()
+    PartRepo-->>PurchCtrl: list[parts]
+    PurchCtrl->>View: render_purchase_form(suppliers, parts)
+    View-->>PurchCtrl: HTML (с <select>)
+    PurchCtrl-->>Browser: HTTP 200 (Форма с выпадающими списками)
+    Browser-->>User: Отображает форму
+
+    %% POST /purchases/add
+    User->>Browser: Заполняет и отправляет форму
+    Browser->>MainCtrl: POST /purchases/add
+    MainCtrl->>PurchCtrl: handle_post(request)
+    PurchCtrl->>PurchCtrl: Purchase(...) валидация
+    Note over PurchCtrl: проверка purchase_date <= date.today()
+
+    alt Валидация успешна
+        PurchCtrl->>PurchRepo: add(purchase)
+        PurchRepo->>DB: INSERT INTO purchases
+        activate DB
+        DB->>DB: Trigger AFTER INSERT
+        DB->>DB: UPDATE parts SET stock_quantity = stock_quantity + NEW.quantity
+        DB->>DB: UPDATE system_status SET last_update = NOW()
+        deactivate DB
+        PurchCtrl->>View: render_redirect("/purchases")
+        PurchCtrl-->>Browser: HTTP 200 (Redirect)
+        Browser->>MainCtrl: GET /purchases
+        MainCtrl-->>Browser: Список закупок
+        Browser-->>User: Обновлённый список закупок
+
+        %% Фоновое уведомление
+        Watcher->>DB: SELECT last_update FROM system_status
+        DB-->>Watcher: новый timestamp
+        Watcher->>Bus: notify("data_changed")
+        Bus->>SSE: queue.put("data_changed")
+        SSE-->>Browser: SSE data: {"type":"data_changed"}
+        Note over Browser: EventSource обновляет страницу
+    else Ошибка валидации
+        PurchCtrl->>View: render_purchase_form(suppliers, parts, error)
+        View-->>PurchCtrl: HTML с текстом ошибки
+        PurchCtrl-->>Browser: HTTP 200 (Форма с ошибкой)
+        Browser-->>User: Форма с сообщением об ошибке
+    end
 ```
 </details>

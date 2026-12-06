@@ -15,7 +15,7 @@ class PartRepDB:
     def select_by_id(self, id_: int) -> dict | None:
         return self._conn.fetch_one(
             "SELECT id, article, name, price, manufacturer, "
-            "weight, warranty_months "
+            "weight, warranty_months, stock_quantity "
             "FROM parts WHERE id = %s",
             (id_,),
         )
@@ -23,7 +23,7 @@ class PartRepDB:
     def select_page(self, limit: int, offset: int) -> list[dict]:
         return self._conn.fetch_all(
             "SELECT id, article, name, price, manufacturer, "
-            "weight, warranty_months "
+            "weight, warranty_months, stock_quantity "
             "FROM parts ORDER BY id LIMIT %s OFFSET %s",
             (limit, offset),
         )
