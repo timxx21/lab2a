@@ -1,11 +1,10 @@
+import threading
 import mysql.connector
 
-class DBConnection:
-    """
-    кто такие скоморохи?
-    """
 
+class DBConnection:
     _instance = None
+    _lock = threading.Lock()
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
@@ -20,6 +19,7 @@ class DBConnection:
         self._config = dict(
             host=host, port=port, user=user,
             password=password, database=database,
+            autocommit=True,
         )
         self._conn = None
         self._initialized = True
@@ -30,23 +30,30 @@ class DBConnection:
         return self._conn
 
     def fetch_all(self, query: str, params=None) -> list[dict]:
-        cursor = self.connect().cursor(dictionary=True)
-        cursor.execute(query, params or ())
-        return cursor.fetchall()
+        with self._lock:
+            cursor = self.connect().cursor(dictionary=True)
+            try:
+                cursor.execute(query, params or ())
+                return cursor.fetchall()
+            finally:
+                cursor.close()
 
     def fetch_one(self, query: str, params=None) -> dict | None:
-        cursor = self.connect().cursor(dictionary=True)
-        cursor.execute(query, params or ())
-        return cursor.fetchone()
+        with self._lock:
+            cursor = self.connect().cursor(dictionary=True)
+            try:
+                cursor.execute(query, params or ())
+                return cursor.fetchone()
+            finally:
+                cursor.close()
 
     def execute_commit(self, query: str, params=None) -> int:
-        conn = self.connect()
-        cursor = conn.cursor()
-        cursor.execute(query, params or ())
-        conn.commit()
-        return cursor.lastrowid
-
-    def close(self):
-        if self._conn is not None and self._conn.is_connected():
-            self._conn.close()
-            self._conn = None
+        with self._lock:
+            conn = self.connect()
+            cursor = conn.cursor()
+            try:
+                cursor.execute(query, params or ())
+                conn.commit()
+                return cursor.lastrowid
+            finally:
+                cursor.close()

@@ -26,7 +26,7 @@ class PartRepDBAdapter(PartRepository):
             "manufacturer": row["manufacturer"],
             "weight": row["weight"],
             "warranty_months": row["warranty_months"],
-            "stock_quantity": row["stock_quantity"]
+            "stock_quantity": row.get("stock_quantity", 0),
         })
 
     @staticmethod

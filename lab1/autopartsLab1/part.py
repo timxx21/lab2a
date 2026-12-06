@@ -178,13 +178,20 @@ class Part:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Part":
-        required = ("article", "name", "price", "manufacturer", "weight", "warranty_months", "stock_quantity")
+        required = ("article", "name", "price", "manufacturer", "weight", "warranty_months")
         missing = [k for k in required if k not in data]
         if missing:
             raise ValueError(f"Отсутствуют поля: {missing}")
-        return cls(article = data["article"],name = data["name"],price = data["price"],
-        manufacturer = data["manufacturer"],weight = data["weight"],
-        warranty_months = data["warranty_months"], stock_quantity= data["stock_quantity", 0])
+        return cls(
+            article=data["article"],
+            name=data["name"],
+            price=data["price"],
+            manufacturer=data["manufacturer"],
+            weight=data["weight"],
+            warranty_months=data["warranty_months"],
+            stock_quantity=data.get("stock_quantity", 0),
+        )
+
 
 # полный вывод и проверка на равенство
     def __str__(self) -> str:
